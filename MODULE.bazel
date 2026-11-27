@@ -1,0 +1,152 @@
+module(
+    name = "com_google_gematria",
+)
+
+bazel_dep(name = "bazel_skylib", version = "1.9.0")
+bazel_dep(name = "platforms", version = "1.0.0")
+bazel_dep(name = "rules_cc", version = "0.2.25")
+bazel_dep(name = "rules_foreign_cc", version = "0.14.0")
+bazel_dep(name = "rules_python", version = "1.7.0")
+bazel_dep(name = "rules_shell", version = "0.4.1")
+
+bazel_dep(name = "abseil-cpp", version = "20230802.1", repo_name = "com_google_absl")
+# Pin abseil-cpp to lts_20230802 to match TensorFlow 2.19's embedded
+# pybind11_abseil status bindings and avoid a StatusCode registration collision.
+single_version_override(
+    module_name = "abseil-cpp",
+    version = "20230802.1",
+)
+bazel_dep(name = "boringssl", version = "0.20250212.0")
+bazel_dep(name = "google_benchmark", version = "1.9.1", repo_name = "com_github_google_benchmark")
+bazel_dep(name = "googletest", version = "1.16.0", repo_name = "com_google_googletest")
+bazel_dep(name = "libpfm", version = "4.13.0", repo_name = "pfm")
+# Compatibility alias for older LLVM commits that reference @pfm//:pfm_external.
+# TODO(boomanaiden154): Adjust this when we bump LLVM.
+# TODO(boomanaiden154): Adjust the patch once a newer version of libpfm lands in BCR with
+# BUILD fixes.
+single_version_override(
+    module_name = "libpfm",
+    patch_strip = 1,
+    patches = ["//:libpfm.patch"],
+    version = "4.13.0",
+)
+bazel_dep(name = "protobuf", version = "29.4", repo_name = "com_google_protobuf")
+
+bazel_dep(name = "pybind11_bazel", version = "2.13.6")
+bazel_dep(
+    name = "pybind11_abseil",
+    version = "202402.0",
+    # We can't use the name "pybind11_abseil" for the repository, as this would
+    # break the `sys.path` hack that we use for importing third-party Python
+    # modules.
+    repo_name = "pybind11_abseil_repo",
+)
+
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.toolchain(
+    python_version = "3.12",
+)
+use_repo(python, "python_3_12")
+
+pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
+pip.parse(
+    hub_name = "gematria_pypi",
+    python_version = "3.12",
+    requirements_lock = "//:requirements_lock_3_12.txt",
+)
+use_repo(pip, pypi = "gematria_pypi")
+
+git_repository = use_repo_rule("@bazel_tools//tools/build_defs/repo:git.bzl", "git_repository")
+new_git_repository = use_repo_rule("@bazel_tools//tools/build_defs/repo:git.bzl", "new_git_repository")
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+git_repository(
+    name = "com_google_pybind11_protobuf",
+    commit = "f02a2b7653bc50eb5119d125842a3870db95d251",
+    remote = "https://github.com/pybind/pybind11_protobuf.git",
+)
+
+# We only take the `quipper` sub-package from the `perf_data_converter`
+# repository to keep things cleaner.
+git_repository(
+    name = "com_google_perf_data_converter",
+    commit = "442981cd4071fa9b1057b2609406db027e6d6263",
+    patch_args = ["-p1"],
+    # `strip_prefix` would also work, but this makes generating the patch
+    # easier, since `patch_cmds` are applied after the patch itself.
+    patch_cmds = [
+        "mv ./src/quipper .",
+        "rm -rf ./src",
+    ],
+    patches = ["//:perf_data_converter.patch"],
+    remote = "https://github.com/google/perf_data_converter.git",
+)
+
+# `libelf` from `elfutils` is a dependency for `quipper` from
+# `perf_data_converter`.
+http_archive(
+    name = "elfutils",
+    build_file = "//:elfutils.BUILD",
+    sha256 = "df76db71366d1d708365fc7a6c60ca48398f14367eb2b8954efc8897147ad871",
+    strip_prefix = "elfutils-0.191",
+    urls = ["https://sourceware.org/pub/elfutils/0.191/elfutils-0.191.tar.bz2"],
+)
+
+# Python libraries
+#
+# Bazel copies the contents of these libraries' repositories to the runfiles
+# directories of targets that depend on them to make them work as if they were
+# imported through PIP or the system package manager. When adding a new Python
+# repository here, the name of the repository should be different from the name
+# used when importing it in Python, to avoid confusing the module loader; by
+# convention, we add `_repo` at the end of the name.
+git_repository(
+    name = "sonnet_repo",
+    commit = "c99b49136210c30fd95bd9c6350fcc3eaf9a72f3",
+    patch_args = ["-p1"],
+    remote = "https://github.com/deepmind/sonnet.git",
+)
+
+new_git_repository(
+    name = "graph_nets_repo",
+    build_file = "//:graph_nets.BUILD",
+    commit = "adf25162ba21bb0ae176c35483a74fb0c9dff576",
+    remote = "https://github.com/deepmind/graph_nets.git",
+)
+
+# LLVM and its dependencies
+llvm_raw_ext = use_extension("//:llvm_raw.bzl", "llvm_raw_extension")
+use_repo(llvm_raw_ext, "llvm-raw")
+
+llvm_configure = use_repo_rule("@llvm-raw//utils/bazel:configure.bzl", "llvm_configure")
+
+llvm_configure(name = "llvm-project")
+
+http_archive(
+    name = "llvm_zlib",
+    build_file = "@llvm-raw//utils/bazel/third_party_build:zlib-ng.BUILD",
+    sha256 = "e36bb346c00472a1f9ff2a0a4643e590a254be6379da7cddd9daeb9a7f296731",
+    strip_prefix = "zlib-ng-2.0.7",
+    urls = [
+        "https://github.com/zlib-ng/zlib-ng/archive/refs/tags/2.0.7.zip",
+    ],
+)
+
+http_archive(
+    name = "llvm_zstd",
+    build_file = "@llvm-raw//utils/bazel/third_party_build:zstd.BUILD",
+    sha256 = "7c42d56fac126929a6a85dbc73ff1db2411d04f104fae9bdea51305663a83fd0",
+    strip_prefix = "zstd-1.5.2",
+    urls = [
+        "https://github.com/facebook/zstd/releases/download/v1.5.2/zstd-1.5.2.tar.gz",
+    ],
+)
+
+# compile_commands.json extraction for clangd
+# https://github.com/hedronvision/bazel-compile-commands-extractor
+bazel_dep(name = "hedron_compile_commands", dev_dependency = True)
+git_override(
+    module_name = "hedron_compile_commands",
+    commit = "0e990032f3c5a866e72615cf67e5ce22186dcb97",
+    remote = "https://github.com/hedronvision/bazel-compile-commands-extractor.git",
+)

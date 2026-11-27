@@ -1,0 +1,45 @@
+diff --git a/BUILD.bazel b/BUILD.bazel
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -174,7 +174,16 @@ filegroup(
+ 
++X86_SRCS_LINUX = [
++    "lib/pfmlib_intel_x86_perf_event.c",
++    "lib/pfmlib_amd64_perf_event.c",
++    "lib/pfmlib_intel_netburst_perf_event.c",
++    "lib/pfmlib_intel_snbep_unc_perf_event.c",
++]
++
+ filegroup(
+     name = "linux_srcs",
+     srcs = select({
++        "@platforms//cpu:x86_32": X86_SRCS_LINUX,
++        "@platforms//cpu:x86_64": X86_SRCS_LINUX,
+         "@platforms//cpu:aarch32": AARCH32_SRCS_LINUX,
+         "@platforms//cpu:aarch64": AARCH64_SRCS_LINUX,
+         "@platforms//cpu:mips64": MIPS_SRCS_LINUX,
+@@ -217,6 +226,11 @@ cc_library(
+         "-D_REENTRANT",
+         "-fvisibility=hidden",
+     ] + select({
++        "@platforms//os:linux": ["-DCONFIG_PFMLIB_OS_LINUX"],
++        "//conditions:default": [],
++    }) + select({
++        "@platforms//cpu:x86_32": ["-DCONFIG_PFMLIB_ARCH_X86"],
++        "@platforms//cpu:x86_64": ["-DCONFIG_PFMLIB_ARCH_X86", "-DCONFIG_PFMLIB_ARCH_X86_64"],
+         "@platforms//cpu:aarch32": ["-DCONFIG_PFMLIB_ARCH_ARM"],
+         "@platforms//cpu:aarch64": ["-DCONFIG_PFMLIB_ARCH_ARM64"],
+         "@platforms//cpu:mips64": ["-DCONFIG_PFMLIB_ARCH_MIPS"],
+@@ -244,4 +258,12 @@ alias(
+     visibility = [
+         "//visibility:public",
+     ],
+ )
++
++alias(
++    name = "pfm_external",
++    actual = ":pfm",
++    visibility = [
++        "//visibility:public",
++    ],
++)
