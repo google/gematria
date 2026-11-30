@@ -79,9 +79,9 @@ class FindAccessedAddrsTest : public testing::Test {
 
     llvm::MCContext mc_context(
         llvm_arch_support_->target_machine().getTargetTriple(),
-        &llvm_arch_support_->mc_asm_info(),
-        &llvm_arch_support_->mc_register_info(),
-        &llvm_arch_support_->mc_subtarget_info());
+        llvm_arch_support_->mc_asm_info(),
+        llvm_arch_support_->mc_register_info(),
+        llvm_arch_support_->mc_subtarget_info());
     const auto code_emitter =
         absl::WrapUnique(llvm_arch_support_->target().createMCCodeEmitter(
             llvm_arch_support_->mc_instr_info(), mc_context));

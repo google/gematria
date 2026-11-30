@@ -61,7 +61,7 @@ class LlvmArchitectureSupport {
   const llvm::TargetMachine& target_machine() const { return *target_machine_; }
 
   const llvm::MCAsmInfo& mc_asm_info() const {
-    return *target_machine_->getMCAsmInfo();
+    return target_machine_->getMCAsmInfo();
   }
 
   const llvm::MCInstrInfo& mc_instr_info() const {
@@ -69,7 +69,7 @@ class LlvmArchitectureSupport {
   }
 
   const llvm::MCRegisterInfo& mc_register_info() const {
-    return *target_machine_->getMCRegisterInfo();
+    return target_machine_->getMCRegisterInfo();
   }
 
   const llvm::MCDisassembler& mc_disassembler() const {
@@ -77,7 +77,7 @@ class LlvmArchitectureSupport {
   }
 
   const llvm::MCSubtargetInfo& mc_subtarget_info() const {
-    return *target_machine_->getMCSubtargetInfo();
+    return target_machine_->getMCSubtargetInfo();
   }
 
  private:

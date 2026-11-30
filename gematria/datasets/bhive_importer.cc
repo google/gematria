@@ -59,11 +59,11 @@ BHiveImporter::BHiveImporter(const Canonicalizer* canonicalizer)
           target_machine_.getMCRegisterInfo(),
           target_machine_.getMCSubtargetInfo())),
       disassembler_(target_machine_.getTarget().createMCDisassembler(
-          *target_machine_.getMCSubtargetInfo(), *context_)),
+          target_machine_.getMCSubtargetInfo(), *context_)),
       mc_inst_printer_(target_machine_.getTarget().createMCInstPrinter(
           target_machine_.getTargetTriple(), kDefaultSyntax,
-          *target_machine_.getMCAsmInfo(), *target_machine_.getMCInstrInfo(),
-          *target_machine_.getMCRegisterInfo())) {}
+          target_machine_.getMCAsmInfo(), *target_machine_.getMCInstrInfo(),
+          target_machine_.getMCRegisterInfo())) {}
 
 BasicBlockProto BHiveImporter::BasicBlockProtoFromInstructions(
     llvm::ArrayRef<DisassembledInstruction> disassembled_instructions,
@@ -87,8 +87,8 @@ BHiveImporter::DisassembledInstructionsFromMachineCode(
   llvm::Expected<std::vector<DisassembledInstruction>> instructions =
       DisassembleAllInstructions(*disassembler_,
                                  *target_machine_.getMCInstrInfo(),
-                                 *target_machine_.getMCRegisterInfo(),
-                                 *target_machine_.getMCSubtargetInfo(),
+                                 target_machine_.getMCRegisterInfo(),
+                                 target_machine_.getMCSubtargetInfo(),
                                  *mc_inst_printer_, base_address, machine_code);
   if (llvm::Error error = instructions.takeError()) {
     return LlvmErrorToStatus(std::move(error));

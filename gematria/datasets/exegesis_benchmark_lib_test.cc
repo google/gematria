@@ -43,8 +43,14 @@ using namespace llvm::exegesis;
 
 using ::testing::_;
 using ::testing::FieldsAre;
-using ::testing::Pair;
 using ::testing::UnorderedElementsAre;
+
+MATCHER_P2(IsStringMapEntry, key_matcher, value_matcher, "") {
+  return ::testing::ExplainMatchResult(key_matcher, arg.getKey(),
+                                       result_listener) &&
+         ::testing::ExplainMatchResult(value_matcher, arg.getValue(),
+                                       result_listener);
+}
 
 class ExegesisBenchmarkTest : public testing::Test {
  protected:
@@ -140,8 +146,9 @@ TEST_F(ExegesisBenchmarkTest, TestParseJSONBlock) {
 
   EXPECT_EQ(BenchCode->Key.LoopRegister, X86::RAX);
 
-  EXPECT_THAT(BenchCode->Key.MemoryValues,
-              UnorderedElementsAre(Pair("MEM", FieldsAre(1, 4096, 0))));
+  EXPECT_THAT(
+      BenchCode->Key.MemoryValues,
+      UnorderedElementsAre(IsStringMapEntry("MEM", FieldsAre(1, 4096, 0))));
 
   EXPECT_THAT(BenchCode->Key.RegisterInitialValues,
               UnorderedElementsAre(FieldsAre(54, 86016), FieldsAre(60, 86016)));
@@ -407,8 +414,9 @@ TEST_F(ExegesisBenchmarkTest, TestProcessAnnotatedBlock) {
       BenchmarkConfiguration->Key.RegisterInitialValues,
       UnorderedElementsAre(FieldsAre(X86::RAX, 5), FieldsAre(X86::RCX, 17)));
 
-  EXPECT_THAT(BenchmarkConfiguration->Key.MemoryValues,
-              UnorderedElementsAre(Pair("MEM", FieldsAre(0xff, 4096, 0))));
+  EXPECT_THAT(
+      BenchmarkConfiguration->Key.MemoryValues,
+      UnorderedElementsAre(IsStringMapEntry("MEM", FieldsAre(0xff, 4096, 0))));
 
   EXPECT_THAT(
       BenchmarkConfiguration->Key.MemoryMappings,

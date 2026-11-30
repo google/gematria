@@ -37,6 +37,7 @@
 #include "llvm/MC/MCCodeEmitter.h"
 #include "llvm/MC/MCContext.h"
 #include "llvm/Support/Error.h"
+#include "llvm/Support/LibraryOptionsContext.h"
 #include "llvm/tools/llvm-exegesis/lib/LlvmState.h"
 #include "llvm/tools/llvm-exegesis/lib/TargetSelect.h"
 
@@ -53,11 +54,13 @@ using ::testing::Property;
 class FindAccessedAddrsExegesisTest : public testing::Test {
  private:
   inline static std::unique_ptr<LlvmArchitectureSupport> LLVMArchSupport;
+  cl::LibraryOptionsContext LibraryOptions;
   LLVMState State;
 
  protected:
   FindAccessedAddrsExegesisTest()
-      : State(cantFail(llvm::exegesis::LLVMState::Create("", "native"))) {}
+      : State(cantFail(
+            llvm::exegesis::LLVMState::create(LibraryOptions, "", "native"))) {}
 
   static void SetUpTestSuite() {
     LLVMArchSupport = LlvmArchitectureSupport::X86_64();
@@ -73,8 +76,8 @@ class FindAccessedAddrsExegesisTest : public testing::Test {
 
     MCContext MachineCodeContext(
         LLVMArchSupport->target_machine().getTargetTriple(),
-        &LLVMArchSupport->mc_asm_info(), &LLVMArchSupport->mc_register_info(),
-        &LLVMArchSupport->mc_subtarget_info());
+        LLVMArchSupport->mc_asm_info(), LLVMArchSupport->mc_register_info(),
+        LLVMArchSupport->mc_subtarget_info());
     const auto CodeEmitter =
         absl::WrapUnique(LLVMArchSupport->target().createMCCodeEmitter(
             LLVMArchSupport->mc_instr_info(), MachineCodeContext));

@@ -65,8 +65,8 @@ class ProcessFilterBBsTest : public testing::Test {
 
     MCContext MachineCodeContext(
         LLVMArchSupport->target_machine().getTargetTriple(),
-        &LLVMArchSupport->mc_asm_info(), &LLVMArchSupport->mc_register_info(),
-        &LLVMArchSupport->mc_subtarget_info());
+        LLVMArchSupport->mc_asm_info(), LLVMArchSupport->mc_register_info(),
+        LLVMArchSupport->mc_subtarget_info());
     const auto CodeEmitter =
         absl::WrapUnique(LLVMArchSupport->target().createMCCodeEmitter(
             LLVMArchSupport->mc_instr_info(), MachineCodeContext));

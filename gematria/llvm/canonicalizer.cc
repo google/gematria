@@ -89,7 +89,7 @@ BasicBlock Canonicalizer::BasicBlockFromMCInst(
 std::string Canonicalizer::GetRegisterNameOrEmpty(
     const llvm::MCOperand& operand) const {
   assert(operand.isReg());
-  return target_machine_.getMCRegisterInfo()->getName(operand.getReg());
+  return target_machine_.getMCRegisterInfo().getName(operand.getReg());
 }
 
 namespace {
@@ -162,8 +162,8 @@ X86Canonicalizer::X86Canonicalizer(const llvm::TargetMachine* target_machine)
   const llvm::Target& target = target_machine->getTarget();
   mcinst_printer_.reset(target.createMCInstPrinter(
       target_machine_.getTargetTriple(), kIntelSyntax,
-      *target_machine_.getMCAsmInfo(), *target_machine_.getMCInstrInfo(),
-      *target_machine_.getMCRegisterInfo()));
+      target_machine_.getMCAsmInfo(), *target_machine_.getMCInstrInfo(),
+      target_machine_.getMCRegisterInfo()));
 }
 
 X86Canonicalizer::~X86Canonicalizer() = default;
@@ -177,14 +177,14 @@ Instruction X86Canonicalizer::PlatformSpecificInstructionFromMCInst(
   constexpr int kWholeMemoryAliasGroup = 1;
 
   const llvm::MCRegisterInfo& register_info =
-      *target_machine_.getMCRegisterInfo();
+      target_machine_.getMCRegisterInfo();
   const llvm::MCInstrInfo& instr_info = *target_machine_.getMCInstrInfo();
 
   Instruction instruction;
   instruction.llvm_mnemonic =
       target_machine_.getMCInstrInfo()->getName(mcinst.getOpcode());
   AddX86VendorMnemonicAndPrefixes(*mcinst_printer_,
-                                  *target_machine_.getMCSubtargetInfo(), mcinst,
+                                  target_machine_.getMCSubtargetInfo(), mcinst,
                                   instruction);
 
   const llvm::MCInstrDesc& descriptor = instr_info.get(mcinst.getOpcode());
