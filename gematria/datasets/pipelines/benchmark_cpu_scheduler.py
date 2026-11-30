@@ -129,6 +129,14 @@ class DefaultBenchmarkScheduler(BenchmarkScheduler):
         ' CPU mask.'
     )
 
+  def _pin_all_process_threads(self, aux_core: int) -> None:
+    """Pins all threads in the current process."""
+    cpu_mask = [aux_core]
+    os.sched_setaffinity(0, cpu_mask)
+    thread_ids = os.listdir('/proc/self/task')
+    for thread_id in thread_ids:
+      os.sched_setaffinity(int(thread_id), cpu_mask)
+
   @override
   def setup_and_get_benchmark_core(self) -> int | None:
     cpu_mask = os.sched_getaffinity(0)
@@ -139,7 +147,7 @@ class DefaultBenchmarkScheduler(BenchmarkScheduler):
     aux_core, hyperthread_pair = self._get_aux_core_and_hyperthread_pair(
         cpu_mask
     )
-    os.sched_setaffinity(0, [aux_core])
+    self._pin_all_process_threads(aux_core)
     self._cpu_mask = [aux_core]
 
     return hyperthread_pair[0]
