@@ -487,7 +487,7 @@ int main(int argc, char *argv[]) {
   std::unique_ptr<MCInstrInfo> MII(TheTarget->createMCInstrInfo());
   assert(MII && "Unable to create target instruction info!");
 
-  MCContext Ctx(Triple(TripleName), AsmInfo.get(), MRI.get(), SubInfo.get());
+  MCContext Ctx(Triple(TripleName), *AsmInfo, *MRI, *SubInfo);
 
   std::unique_ptr<MCObjectFileInfo> MOFI(
       TheTarget->createMCObjectFileInfo(Ctx, false));

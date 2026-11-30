@@ -19,7 +19,7 @@ name: Gematria CI
 # TODO(virajbshah): Find a better way to keep these two in sync without the
 # need to update one manually every time the other is changed.
 env:
-  LLVM_COMMIT: 0df3651802d35b26ae857b549de9edf73b67fb98
+  LLVM_COMMIT: 939349d63c9f68c22d1ee6a8c18037de5c615a04
 
 on:
   push:

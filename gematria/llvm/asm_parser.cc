@@ -62,7 +62,7 @@ class MCInstStreamer : public llvm::MCStreamer {
     instructions_.push_back(instruction);
   }
 
-  void initSections(bool, const llvm::MCSubtargetInfo&) override {
+  void initSections(const llvm::MCSubtargetInfo&) override {
     switchSection(section_);
   }
 
@@ -102,20 +102,19 @@ absl::StatusOr<std::vector<llvm::MCInst>> ParseAsmCodeFromBuffer(
   llvm::MCContext mc_context(
       target_machine.getTargetTriple(), target_machine.getMCAsmInfo(),
       target_machine.getMCRegisterInfo(), target_machine.getMCSubtargetInfo(),
-      &source_manager, &options);
+      &source_manager);
   llvm::MCObjectFileInfo object_file_info;
   object_file_info.initMCObjectFileInfo(mc_context, /*PIC*/ true);
   mc_context.setObjectFileInfo(&object_file_info);
 
   MCInstStreamer streamer(&mc_context);
   const std::unique_ptr<llvm::MCAsmParser> asm_parser(llvm::createMCAsmParser(
-      source_manager, mc_context, streamer, *target_machine.getMCAsmInfo()));
+      source_manager, mc_context, streamer, target_machine.getMCAsmInfo()));
   asm_parser->setAssemblerDialect(dialect);
 
   const std::unique_ptr<llvm::MCTargetAsmParser> target_asm_parser(
-      target.createMCAsmParser(*target_machine.getMCSubtargetInfo(),
-                               *asm_parser, *target_machine.getMCInstrInfo(),
-                               options));
+      target.createMCAsmParser(target_machine.getMCSubtargetInfo(), *asm_parser,
+                               *target_machine.getMCInstrInfo()));
 
   if (!target_asm_parser) {
     return absl::InternalError("cannot create target asm parser");

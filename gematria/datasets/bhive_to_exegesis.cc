@@ -38,12 +38,24 @@
 #include "llvm/ADT/ArrayRef.h"
 #include "llvm/ADT/Twine.h"
 #include "llvm/Support/Error.h"
+#include "llvm/Support/LibraryOptionsContext.h"
 #include "llvm/tools/llvm-exegesis/lib/LlvmState.h"
 
 using namespace llvm::exegesis;
 using namespace llvm;
 
 namespace gematria {
+namespace {
+
+// Returns the library options used to create the llvm-exegesis state. The
+// context must outlive the state, so it is never destroyed.
+const cl::LibraryOptionsContext& GetLibraryOptions() {
+  static const cl::LibraryOptionsContext* const LibraryOptions =
+      new cl::LibraryOptionsContext();
+  return *LibraryOptions;
+}
+
+}  // namespace
 
 BHiveToExegesis::BHiveToExegesis(
     LlvmArchitectureSupport& ArchitectureSupport,
@@ -58,7 +70,8 @@ BHiveToExegesis::BHiveToExegesis(
 
 Expected<std::unique_ptr<BHiveToExegesis>> BHiveToExegesis::create(
     LlvmArchitectureSupport& ArchitectureSupport) {
-  Expected<LLVMState> LLVMStateOrErr = LLVMState::Create("", "native");
+  Expected<LLVMState> LLVMStateOrErr =
+      LLVMState::create(GetLibraryOptions(), "", "native");
   if (!LLVMStateOrErr) return LLVMStateOrErr.takeError();
   std::unique_ptr<LLVMState> LLVMStateOwner(
       new LLVMState(std::move(*LLVMStateOrErr)));

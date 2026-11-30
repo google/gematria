@@ -42,8 +42,8 @@ TEST(ScopedStringDiagnosticHandlerTest, TestDiagnostic) {
       llvm::SMLoc());
 
   llvm::MCContext context(x86_64_->target_machine().getTargetTriple(),
-                          &x86_64_->mc_asm_info(), &x86_64_->mc_register_info(),
-                          &x86_64_->mc_subtarget_info(), &source_mgr);
+                          x86_64_->mc_asm_info(), x86_64_->mc_register_info(),
+                          x86_64_->mc_subtarget_info(), &source_mgr);
   context.setMainFileName(kBufferName);
 
   ScopedStringDiagnosticHandler scoped_handler(context);

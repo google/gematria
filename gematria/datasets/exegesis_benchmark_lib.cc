@@ -37,6 +37,7 @@
 #include "llvm/Support/Errc.h"
 #include "llvm/Support/Error.h"
 #include "llvm/Support/JSON.h"
+#include "llvm/Support/LibraryOptionsContext.h"
 #include "llvm/tools/llvm-exegesis/lib/BenchmarkCode.h"
 #include "llvm/tools/llvm-exegesis/lib/BenchmarkResult.h"
 #include "llvm/tools/llvm-exegesis/lib/BenchmarkRunner.h"
@@ -57,6 +58,14 @@ namespace {
 // performance counters are only partially enabled before erroring out.
 constexpr unsigned kMaxBenchmarkingAttempts = 1000;
 
+// Returns the library options used to create the llvm-exegesis state. The
+// context must outlive the state, so it is never destroyed.
+const cl::LibraryOptionsContext &GetLibraryOptions() {
+  static const cl::LibraryOptionsContext *const LibraryOptions =
+      new cl::LibraryOptionsContext();
+  return *LibraryOptions;
+}
+
 }  // namespace
 
 ExegesisBenchmark::ExegesisBenchmark(LLVMState &&State)
@@ -64,7 +73,7 @@ ExegesisBenchmark::ExegesisBenchmark(LLVMState &&State)
   LLVMMCContext = std::make_unique<MCContext>(
       ExegesisState.getTargetMachine().getTargetTriple(),
       ExegesisState.getTargetMachine().getMCAsmInfo(),
-      &ExegesisState.getRegInfo(), &ExegesisState.getSubtargetInfo());
+      ExegesisState.getRegInfo(), ExegesisState.getSubtargetInfo());
 
   LLVMMCDisassembler = std::unique_ptr<MCDisassembler>(
       ExegesisState.getTargetMachine().getTarget().createMCDisassembler(
@@ -74,13 +83,14 @@ ExegesisBenchmark::ExegesisBenchmark(LLVMState &&State)
       ExegesisState.getTargetMachine().getTarget().createMCInstPrinter(
           ExegesisState.getTargetMachine().getTargetTriple(),
           llvm::InlineAsm::AD_ATT,
-          *ExegesisState.getTargetMachine().getMCAsmInfo(),
+          ExegesisState.getTargetMachine().getMCAsmInfo(),
           *ExegesisState.getTargetMachine().getMCInstrInfo(),
           ExegesisState.getRegInfo()));
 }
 
 Expected<std::unique_ptr<ExegesisBenchmark>> ExegesisBenchmark::create() {
-  Expected<LLVMState> StateOrErr = LLVMState::Create("", "native");
+  Expected<LLVMState> StateOrErr =
+      LLVMState::create(GetLibraryOptions(), "", "native");
 
   if (!StateOrErr) return StateOrErr.takeError();
 

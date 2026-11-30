@@ -79,16 +79,16 @@ ExegesisAnnotator::ExegesisAnnotator(
     : State(ExegesisState),
       Runner(std::move(BenchRunner)),
       Repetitor(std::move(SnipRepetitor)) {
-  MachineContext = std::make_unique<MCContext>(
-      State.getTargetMachine().getTargetTriple(),
-      State.getTargetMachine().getMCAsmInfo(), &State.getRegInfo(),
-      &State.getSubtargetInfo());
+  MachineContext =
+      std::make_unique<MCContext>(State.getTargetMachine().getTargetTriple(),
+                                  State.getTargetMachine().getMCAsmInfo(),
+                                  State.getRegInfo(), State.getSubtargetInfo());
   MachineDisassembler.reset(
       State.getTargetMachine().getTarget().createMCDisassembler(
           State.getSubtargetInfo(), *MachineContext));
   MachinePrinter.reset(State.getTargetMachine().getTarget().createMCInstPrinter(
       State.getTargetMachine().getTargetTriple(), 0,
-      *State.getTargetMachine().getMCAsmInfo(), State.getInstrInfo(),
+      State.getTargetMachine().getMCAsmInfo(), State.getInstrInfo(),
       State.getRegInfo()));
 }
 

@@ -100,7 +100,7 @@ LlvmArchitectureSupport::LlvmArchitectureSupport(std::string_view llvm_triple,
       target_machine_->getMCRegisterInfo(),
       target_machine_->getMCSubtargetInfo());
   mc_disassembler_.reset(target_->createMCDisassembler(
-      *target_machine_->getMCSubtargetInfo(), *mc_context_));
+      target_machine_->getMCSubtargetInfo(), *mc_context_));
 }
 
 }  // namespace gematria
