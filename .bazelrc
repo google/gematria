@@ -1,6 +1,5 @@
-# Continue using `WORKSPACE` with Bazel 7.
-# TODO(vbshah): Remove this default once `MODULE.bazel` is fully set up.
-common --noenable_bzlmod
+# Use Bzlmod (`MODULE.bazel`) instead of legacy `WORKSPACE`.
+common --enable_bzlmod --noenable_workspace
 
 # `repo_env` is required for the LLVM bazel build.
 build \
@@ -12,8 +11,7 @@ build \
   --cxxopt=-std=c++17 \
   --host_cxxopt=-std=c++17 \
   --repo_env=CC=clang \
-  --define=use_fast_cpp_protos=true \
-  --linkopt="-fuse-ld=lld"
+  --define=use_fast_cpp_protos=true
 
 build:asan --strip=never
 build:asan --copt=-fsanitize=address
