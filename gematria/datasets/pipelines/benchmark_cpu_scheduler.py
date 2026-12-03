@@ -98,6 +98,10 @@ class DefaultBenchmarkScheduler(BenchmarkScheduler):
   CPU mask limited to the thread that neighbors neither of the other threads.
   """
 
+  # Cached schedule for the process to enable the case where we instantiate
+  # multiple schedulers.
+  _cached_schedule: tuple[int, int] | None = None
+
   def __init__(self):
     self._cpu_mask = []
 
@@ -141,12 +145,24 @@ class DefaultBenchmarkScheduler(BenchmarkScheduler):
   def setup_and_get_benchmark_core(self) -> int | None:
     cpu_mask = os.sched_getaffinity(0)
 
+    # Handle the case where we had a previous instance that already did setup.
+    if (
+        len(cpu_mask) == 1
+        and DefaultBenchmarkScheduler._cached_schedule is not None
+        and list(cpu_mask) == [DefaultBenchmarkScheduler._cached_schedule[0]]
+    ):
+      aux_core, benchmark_core = DefaultBenchmarkScheduler._cached_schedule
+      self._cpu_mask = [aux_core]
+      self._pin_all_process_threads(aux_core)
+      return benchmark_core
+
     if len(cpu_mask) != 3:
       raise ValueError('Expected to have three CPUs.')
 
     aux_core, hyperthread_pair = self._get_aux_core_and_hyperthread_pair(
         cpu_mask
     )
+    DefaultBenchmarkScheduler._cached_schedule = (aux_core, hyperthread_pair[0])
     self._pin_all_process_threads(aux_core)
     self._cpu_mask = [aux_core]
 

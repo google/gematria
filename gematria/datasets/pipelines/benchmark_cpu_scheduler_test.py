@@ -101,6 +101,19 @@ class BenchmarkSchedulerTests(absltest.TestCase):
         },
     )
 
+  def test_default_scheduler_setup_reused_across_instances(self):
+    expected_aux_cpu, expected_hyperthread_pair, _ = self._set_normal_affinity()
+
+    scheduler1 = benchmark_cpu_scheduler.DefaultBenchmarkScheduler()
+    benchmark_core1 = scheduler1.setup_and_get_benchmark_core()
+    self.assertIn(benchmark_core1, expected_hyperthread_pair)
+
+    scheduler2 = benchmark_cpu_scheduler.DefaultBenchmarkScheduler()
+    benchmark_core2 = scheduler2.setup_and_get_benchmark_core()
+    self.assertEqual(benchmark_core2, benchmark_core1)
+    self.assertSequenceEqual(os.sched_getaffinity(0), {expected_aux_cpu})
+    scheduler2.verify()
+
   def test_default_scheduler_not_three_cpus(self):
     old_cpu_mask = os.sched_getaffinity(0)
     cpu_mask_list = list(old_cpu_mask)
