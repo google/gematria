@@ -20,19 +20,7 @@ single_version_override(
 bazel_dep(name = "boringssl", version = "0.20250212.0")
 bazel_dep(name = "google_benchmark", version = "1.9.1", repo_name = "com_github_google_benchmark")
 bazel_dep(name = "googletest", version = "1.16.0", repo_name = "com_google_googletest")
-bazel_dep(name = "libpfm", version = "4.13.0", repo_name = "pfm")
-
-# Compatibility alias for older LLVM commits that reference @pfm//:pfm_external.
-# TODO(boomanaiden154): Adjust this when we bump LLVM.
-# TODO(boomanaiden154): Adjust the patch once a newer version of libpfm lands in BCR with
-# BUILD fixes.
-single_version_override(
-    module_name = "libpfm",
-    patch_strip = 1,
-    patches = ["//:libpfm.patch"],
-    version = "4.13.0",
-)
-
+bazel_dep(name = "libpfm", version = "4.13.0.bcr.1", repo_name = "pfm")
 bazel_dep(name = "protobuf", version = "29.4", repo_name = "com_google_protobuf")
 bazel_dep(name = "pybind11_bazel", version = "2.13.6")
 bazel_dep(
