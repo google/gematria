@@ -282,8 +282,10 @@ def get_bbs(
           input_hex_bbs_file_pattern
       )
     else:
-      parquet_data = root | 'Read' >> beam.io.ReadFromParquet(
-          input_file_pattern, columns=['content']
+      parquet_data = (
+          root
+          | 'Create parquet pattern' >> beam.Create([input_file_pattern])
+          | 'Read' >> beam.io.ReadAllFromParquet(columns=['content'])
       )
       module_data = parquet_data | 'Load' >> beam.Map(
           lambda parquet_row: parquet_row['content']
