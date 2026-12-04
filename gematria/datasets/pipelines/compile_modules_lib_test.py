@@ -191,7 +191,7 @@ class CompileModulesTests(parameterized.TestCase):
         [ir_string1, ir_string2], test_parquet_file.full_path
     )
 
-    pipeline_constructor = compile_modules_lib.get_bbs(
+    get_bbs_transform = compile_modules_lib.GetBBs(
         input_file_pattern=test_parquet_file.full_path,
         output_file=output_file_pattern,
         remove_memory_accessing_instructions=False,
@@ -203,7 +203,7 @@ class CompileModulesTests(parameterized.TestCase):
     )
 
     with test_pipeline.TestPipeline() as pipeline_under_test:
-      pipeline_constructor(pipeline_under_test)
+      _ = pipeline_under_test | get_bbs_transform
 
     block_hex_values = []
     for annotated_block in tfrecord.read_protos(
@@ -222,6 +222,23 @@ class CompileModulesTests(parameterized.TestCase):
 
     self.assertCountEqual(['_D_', '_IMMEDIATE_', 'MOV', 'EAX'], vocab_tokens)
 
+  def test_get_bbs_requires_exactly_one_input(self):
+    for input_file_pattern, input_hex_bbs_file_pattern in [
+        (None, None),
+        ('input.parquet', 'input.txt'),
+    ]:
+      with self.assertRaises(ValueError):
+        compile_modules_lib.GetBBs(
+            input_file_pattern=input_file_pattern,
+            output_file='bbs',
+            remove_memory_accessing_instructions=False,
+            annotator_type=bhive_to_exegesis.AnnotatorType.fast,
+            max_annotation_attempts=50,
+            vocab_output_file='bbvocab',
+            skip_no_loop_register=False,
+            input_hex_bbs_file_pattern=input_hex_bbs_file_pattern,
+        )
+
   def test_get_bbs_hex_file(self):
     test_bb_file = self.create_tempfile()
     output_file_dir = self.create_tempdir()
@@ -229,7 +246,7 @@ class CompileModulesTests(parameterized.TestCase):
     vocab_output_file_pattern = os.path.join(output_file_dir, 'bbvocab')
     test_bb_file.write_text('B801000000\nB802000000\n')
 
-    pipeline_constructor = compile_modules_lib.get_bbs(
+    get_bbs_transform = compile_modules_lib.GetBBs(
         input_file_pattern=None,
         output_file=output_file_pattern,
         remove_memory_accessing_instructions=False,
@@ -241,7 +258,7 @@ class CompileModulesTests(parameterized.TestCase):
     )
 
     with test_pipeline.TestPipeline() as pipeline_under_test:
-      pipeline_constructor(pipeline_under_test)
+      _ = pipeline_under_test | get_bbs_transform
 
     block_hex_values = []
     for annotated_block in tfrecord.read_protos(
