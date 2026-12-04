@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 import os
 import subprocess
 
@@ -230,60 +230,77 @@ class GetVocab(beam.DoFn):
     yield from tokens
 
 
-def get_bbs(
-    input_file_pattern: str | None,
-    output_file: str,
-    remove_memory_accessing_instructions: bool,
-    annotator_type: bhive_to_exegesis.AnnotatorType,
-    max_annotation_attempts: int,
-    vocab_output_file: str,
-    skip_no_loop_register: bool,
-    input_hex_bbs_file_pattern: str | None,
-) -> Callable[[beam.Pipeline], None]:
-  """Creates a pipeline to process BBs from IR modules.
+class GetBBs(beam.PTransform):
+  """A composite Beam transform to process BBs from IR modules.
 
-  This function returns a function that builds a beam pipeline to automatically
-  load IR files from a ComPile style Parquet file, process them into assembly
-  basic blocks, deduplicate them, and then write them to a text file.
-
-  Args:
-    input_file_pattern: A grep-like pattern to use to search for the Parquet
-      files to process. This cannot be used at the same time as
-      input_hex_bbs_file_pattern.
-    output_file: The output file pattern to use when writing the basic blocks
-      to disk.
-    remove_memory_accessing_instructions: Whether or not to remove memory
-      accessing instructions when processing/filtering basic blocks.
-    annotator_type: The annotator implementation to use to add memory
-      annotations to the basic blocks.
-    max_annotation_attempts: The maximum number of times the annotator should
-      attempt to annotate the block before giving up.
-    vocab_output_file: The output pattern for the vocabulary file.
-    skip_no_loop_register: Whether or not to omit basic blocks for which a free
-      register to use as a loop counter cannot be found.
-    input_hex_bbs_file_pattern: A grep-like file pattern to use to search for
-      text files that contain basic blocks in hex format. This cannot be used
-      at the same time as input_file_pattern.
-
-  Returns:
-    A function that accepts a beam pipeline and adds on all the steps needed
-    to process the input IR modules.
+  This transform builds a beam pipeline that automatically loads IR files from
+  a ComPile style Parquet file, processes them into assembly basic blocks,
+  deduplicates them, and then writes them to a text file. It is applied
+  directly to a pipeline, e.g. `pipeline | GetBBs(...)`.
   """
 
-  if (input_file_pattern is None) == (input_hex_bbs_file_pattern is None):
-    raise ValueError(
-        'Exactly one of input_file_pattern and input_hex_bbs_file_pattern must'
-        ' be set.'
-    )
+  def __init__(
+      self,
+      input_file_pattern: str | None,
+      output_file: str,
+      remove_memory_accessing_instructions: bool,
+      annotator_type: bhive_to_exegesis.AnnotatorType,
+      max_annotation_attempts: int,
+      vocab_output_file: str,
+      skip_no_loop_register: bool,
+      input_hex_bbs_file_pattern: str | None,
+  ):
+    """Initializes the transform.
 
-  def pipeline(root: beam.Pipeline) -> None:
-    if input_hex_bbs_file_pattern is not None:
-      bb_hex_values = root | 'Read' >> beam.io.ReadFromText(
-          input_hex_bbs_file_pattern
+    Args:
+      input_file_pattern: A grep-like pattern to use to search for the Parquet
+        files to process. This cannot be used at the same time as
+        input_hex_bbs_file_pattern.
+      output_file: The output file pattern to use when writing the basic blocks
+        to disk.
+      remove_memory_accessing_instructions: Whether or not to remove memory
+        accessing instructions when processing/filtering basic blocks.
+      annotator_type: The annotator implementation to use to add memory
+        annotations to the basic blocks.
+      max_annotation_attempts: The maximum number of times the annotator should
+        attempt to annotate the block before giving up.
+      vocab_output_file: The output pattern for the vocabulary file.
+      skip_no_loop_register: Whether or not to omit basic blocks for which a
+        free register to use as a loop counter cannot be found.
+      input_hex_bbs_file_pattern: A grep-like file pattern to use to search for
+        text files that contain basic blocks in hex format. This cannot be used
+        at the same time as input_file_pattern.
+
+    Raises:
+      ValueError: If both or neither of input_file_pattern and
+        input_hex_bbs_file_pattern are set.
+    """
+    super().__init__()
+    if (input_file_pattern is None) == (input_hex_bbs_file_pattern is None):
+      raise ValueError(
+          'Exactly one of input_file_pattern and input_hex_bbs_file_pattern'
+          ' must be set.'
+      )
+
+    self._input_file_pattern = input_file_pattern
+    self._output_file = output_file
+    self._remove_memory_accessing_instructions = (
+        remove_memory_accessing_instructions
+    )
+    self._annotator_type = annotator_type
+    self._max_annotation_attempts = max_annotation_attempts
+    self._vocab_output_file = vocab_output_file
+    self._skip_no_loop_register = skip_no_loop_register
+    self._input_hex_bbs_file_pattern = input_hex_bbs_file_pattern
+
+  def expand(self, pbegin: beam.pvalue.PBegin) -> beam.pvalue.PDone:
+    if self._input_hex_bbs_file_pattern is not None:
+      bb_hex_values = pbegin | 'Read' >> beam.io.ReadFromText(
+          self._input_hex_bbs_file_pattern
       )
     else:
-      parquet_data = root | 'Read' >> beam.io.ReadFromParquet(
-          input_file_pattern, columns=['content']
+      parquet_data = pbegin | 'Read' >> beam.io.ReadFromParquet(
+          self._input_file_pattern, columns=['content']
       )
       module_data = parquet_data | 'Load' >> beam.Map(
           lambda parquet_row: parquet_row['content']
@@ -306,7 +323,9 @@ def get_bbs(
     processed_filtered_bbs = (
         bb_hex_values_deduplicated
         | 'Filter'
-        >> beam.ParDo(ProcessAndFilterBBs(remove_memory_accessing_instructions))
+        >> beam.ParDo(
+            ProcessAndFilterBBs(self._remove_memory_accessing_instructions)
+        )
     )
     processed_bbs_deduplicated = (
         processed_filtered_bbs
@@ -314,7 +333,9 @@ def get_bbs(
     )
     annotated_bbs = processed_bbs_deduplicated | 'Annotate BBs' >> beam.ParDo(
         AnnotateBBs(
-            annotator_type, max_annotation_attempts, skip_no_loop_register
+            self._annotator_type,
+            self._max_annotation_attempts,
+            self._skip_no_loop_register,
         )
     )
     bb_vocab = processed_bbs_deduplicated | 'Get Vocab' >> beam.ParDo(
@@ -325,13 +346,12 @@ def get_bbs(
     )
 
     _ = annotated_bbs | 'Write annotated blocks' >> beam.io.WriteToTFRecord(
-        output_file,
+        self._output_file,
         coder=beam.coders.ProtoCoder(
             execution_annotation_pb2.BlockWithExecutionAnnotations().__class__
         ),
     )
-    _ = deduplicated_bb_vocab | 'Write vocab' >> beam.io.WriteToText(
-        vocab_output_file
+    return (
+        deduplicated_bb_vocab
+        | 'Write vocab' >> beam.io.WriteToText(self._vocab_output_file)
     )
-
-  return pipeline
