@@ -18,8 +18,8 @@ load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 # The pinned version of LLVM, and its SHA256 hash. The `LLVM_COMMIT` variable in
 # `.github/workflows/main.yaml` must be updated to match this every time it is
 # changed.
-LLVM_COMMIT = "939349d63c9f68c22d1ee6a8c18037de5c615a04"
-LLVM_INTEGRITY = "sha256-ShkXLDaSpmy9Nu35vzAhfCggqHydc9n6cVBWhH5mxGw="
+LLVM_COMMIT = "1505136ec0618a28ccd055d42b65b5575fc9822d"
+LLVM_INTEGRITY = "sha256-8lkBRudc5FZXEs9FSdZ5sPDDEc8L3zKaRd1U8WiBOCc="
 
 def _llvm_raw_impl(_module_ctx):
     http_archive(
