@@ -53,8 +53,8 @@ class MCInstStreamer : public llvm::MCStreamer {
  public:
   explicit MCInstStreamer(llvm::MCContext* context)
       : llvm::MCStreamer(*context),
-        section_(context->getELFNamedSection("", "fake_section",
-                                             llvm::ELF::SHT_PROGBITS, 0)) {}
+        section_(context->getELFSection(".fake_section",
+                                        llvm::ELF::SHT_PROGBITS, 0)) {}
 
   void emitInstruction(
       const llvm::MCInst& instruction,
