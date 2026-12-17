@@ -82,7 +82,7 @@ def main(argv) -> None:
 
   beam_options = pipeline_options.PipelineOptions()
 
-  pipeline_constructor = compile_modules_lib.get_bbs(
+  get_bbs_transform = compile_modules_lib.GetBBs(
       input_file_pattern=os.path.join(_PARQUET_FOLDER.value, '*.parquet'),
       output_file=_OUTPUT_FILE.value,
       remove_memory_accessing_instructions=_REMOVE_MEMORY_ACCESSING_INSTRUCTIONS.value,
@@ -94,7 +94,7 @@ def main(argv) -> None:
   )
 
   with beam.Pipeline(options=beam_options) as pipeline:
-    pipeline_constructor(pipeline)
+    _ = pipeline | get_bbs_transform
 
 
 if __name__ == '__main__':
