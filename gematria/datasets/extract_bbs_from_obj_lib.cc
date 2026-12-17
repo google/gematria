@@ -50,6 +50,11 @@ Expected<std::vector<std::string>> getBasicBlockHexValues(
   object::Binary &Binary = **ObjBinaryOrErr;
   object::ObjectFile *Obj = cast<object::ObjectFile>(&Binary);
 
+  if (Obj->getArch() != Triple::x86_64) {
+    return make_error<StringError>(errc::invalid_argument,
+                                   "Object file is not an x86_64 ELF file");
+  }
+
   std::vector<std::string> BasicBlockHexValues;
 
   for (const auto &Section : Obj->sections()) {

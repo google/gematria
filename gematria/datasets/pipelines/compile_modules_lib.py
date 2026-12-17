@@ -115,13 +115,20 @@ class GetBBsFromModule(beam.DoFn):
     self._bbs_produced = metrics.Metrics.counter(
         _BEAM_METRIC_NAMESPACE_NAME, 'extracted_bbs'
     )
+    self._modules_failed = metrics.Metrics.counter(
+        _BEAM_METRIC_NAMESPACE_NAME, 'get_bbs_failure'
+    )
 
   def process(self, input_object_file: bytes) -> Iterable[str]:
-    for bb_hex_value in extract_bbs_from_obj.get_basic_block_hex_values(
-        input_object_file
-    ):
-      yield bb_hex_value
-      self._bbs_produced.inc()
+    try:
+      for bb_hex_value in extract_bbs_from_obj.get_basic_block_hex_values(
+          input_object_file
+      ):
+        yield bb_hex_value
+        self._bbs_produced.inc()
+    except status.StatusNotOk as error:
+      logging.warning(error)
+      self._modules_failed.inc()
 
 
 class DeduplicateValues(beam.ptransform.PTransform):

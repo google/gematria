@@ -82,6 +82,28 @@ class CompileModulesTests(parameterized.TestCase):
     self.assertLen(bb_hex_values, 1)
     self.assertEqual(bb_hex_values[0], '31C0C3')
 
+  def test_get_bbs_non_elf_object(self):
+    ir_string = textwrap.dedent("""\
+      target triple = "x86_64-apple-macosx"
+
+      define i32 @a() {
+        ret i32 0
+      }
+    """)
+
+    ir_string_bc = ir_utils.get_bc_from_ir(ir_string)
+
+    module_lower_transform = compile_modules_lib.LowerModulesAsm(['-O0'])
+    module_lower_transform.setup()
+    lowered_modules = list(module_lower_transform.process(ir_string_bc))
+    self.assertLen(lowered_modules, 1)
+
+    get_bbs_transform = compile_modules_lib.GetBBsFromModule()
+    self.assertEmpty(list(get_bbs_transform.process(lowered_modules[0])))
+    self.assertEmpty(
+        list(get_bbs_transform.process(b'not a valid object file'))
+    )
+
   def test_deduplicate_values(self):
     test_bbs = ['aa', 'aa', 'ab', 'ab', 'bc']
 
