@@ -367,7 +367,7 @@ Expected<Benchmark> ExegesisBenchmark::runBenchmarkForConfiguration(
 
     Expected<BenchmarkRunner::RunnableConfiguration> RC =
         BenchRunner->getRunnableConfiguration(BenchCode, MinInstructions, 0,
-                                              Repetitor);
+                                              Repetitor, /*WarmCaches=*/true);
     if (!RC) return RC.takeError();
 
     std::pair<Error, Benchmark> BenchmarkResultOrErr =
