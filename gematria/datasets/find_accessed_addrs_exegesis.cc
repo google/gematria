@@ -210,9 +210,9 @@ Expected<ExecutionAnnotations> ExegesisAnnotator::findAccessedAddrs(
   BenchCode.Key.LoopRegister = *LoopRegister;
   MemAnnotations.set_loop_register(State.getRegInfo().getName(*LoopRegister));
 
-  std::unique_ptr<const SnippetRepetitor> SR = SnippetRepetitor::Create(
-      Benchmark::RepetitionModeE::MiddleHalfLoop, State,
-      BenchCode.Key.LoopRegister);
+  std::unique_ptr<const SnippetRepetitor> SR =
+      SnippetRepetitor::Create(Benchmark::RepetitionModeE::MiddleHalfLoop,
+                               State, BenchCode.Key.LoopRegister);
 
   const unsigned MinInstructions = 20000 * BenchCode.Key.Instructions.size();
 
