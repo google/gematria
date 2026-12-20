@@ -30,7 +30,6 @@
 #include "llvm/Support/Error.h"
 #include "llvm/tools/llvm-exegesis/lib/BenchmarkRunner.h"
 #include "llvm/tools/llvm-exegesis/lib/LlvmState.h"
-#include "llvm/tools/llvm-exegesis/lib/SnippetRepetitor.h"
 
 using namespace llvm;
 using namespace llvm::exegesis;
@@ -44,11 +43,9 @@ class ExegesisAnnotator {
 
   LLVMState &State;
   std::unique_ptr<BenchmarkRunner> Runner;
-  std::unique_ptr<const SnippetRepetitor> Repetitor;
 
   ExegesisAnnotator(LLVMState &ExegesisState,
-                    std::unique_ptr<BenchmarkRunner> BenchRunner,
-                    std::unique_ptr<const SnippetRepetitor> SnipRepetitor);
+                    std::unique_ptr<BenchmarkRunner> BenchRunner);
 
  public:
   static Expected<std::unique_ptr<ExegesisAnnotator>> create(

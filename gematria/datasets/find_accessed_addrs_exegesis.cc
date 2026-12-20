@@ -74,11 +74,8 @@ constexpr double kInitialDoubleVal = 1000000.0f;
 namespace gematria {
 
 ExegesisAnnotator::ExegesisAnnotator(
-    LLVMState &ExegesisState, std::unique_ptr<BenchmarkRunner> BenchRunner,
-    std::unique_ptr<const SnippetRepetitor> SnipRepetitor)
-    : State(ExegesisState),
-      Runner(std::move(BenchRunner)),
-      Repetitor(std::move(SnipRepetitor)) {
+    LLVMState &ExegesisState, std::unique_ptr<BenchmarkRunner> BenchRunner)
+    : State(ExegesisState), Runner(std::move(BenchRunner)) {
   MachineContext =
       std::make_unique<MCContext>(State.getTargetMachine().getTargetTriple(),
                                   State.getTargetMachine().getMCAsmInfo(),
@@ -108,12 +105,8 @@ Expected<std::unique_ptr<ExegesisAnnotator>> ExegesisAnnotator::create(
 
   if (!RunnerOrErr) return RunnerOrErr.takeError();
 
-  std::unique_ptr<const SnippetRepetitor> SnipRepetitor =
-      SnippetRepetitor::Create(Benchmark::RepetitionModeE::Duplicate,
-                               ExegesisState, X86::R8);
-
-  return std::unique_ptr<ExegesisAnnotator>(new ExegesisAnnotator(
-      ExegesisState, std::move(*RunnerOrErr), std::move(SnipRepetitor)));
+  return std::unique_ptr<ExegesisAnnotator>(
+      new ExegesisAnnotator(ExegesisState, std::move(*RunnerOrErr)));
 }
 
 Expected<ExecutionAnnotations> ExegesisAnnotator::findAccessedAddrs(
@@ -207,11 +200,25 @@ Expected<ExecutionAnnotations> ExegesisAnnotator::findAccessedAddrs(
     BenchCode.Key.RegisterInitialValues.push_back(RegVal);
   }
 
-  while (true) {
-    std::unique_ptr<const SnippetRepetitor> SR = SnippetRepetitor::Create(
-        Benchmark::RepetitionModeE::Duplicate, State, X86::R8);
+  std::optional<unsigned> LoopRegister = gematria::getUnusedGPRegister(
+      *DisInstructions, State.getRegInfo(), State.getInstrInfo());
+  if (!LoopRegister.has_value()) {
+    return make_error<Failure>(
+        "Could not find an unused GP register to use as a loop register.");
+  }
+
+  BenchCode.Key.LoopRegister = *LoopRegister;
+  MemAnnotations.set_loop_register(State.getRegInfo().getName(*LoopRegister));
+
+  std::unique_ptr<const SnippetRepetitor> SR =
+      SnippetRepetitor::Create(Benchmark::RepetitionModeE::MiddleHalfLoop,
+                               State, BenchCode.Key.LoopRegister);
+
+  const unsigned MinInstructions = 20000 * BenchCode.Key.Instructions.size();
+
+  while (!BenchCode.Key.Instructions.empty()) {
     Expected<BenchmarkRunner::RunnableConfiguration> RCOrErr =
-        Runner->getRunnableConfiguration(BenchCode, 10000, 0, *SR);
+        Runner->getRunnableConfiguration(BenchCode, MinInstructions, 0, *SR);
 
     if (!RCOrErr) return RCOrErr.takeError();
 
@@ -271,13 +278,6 @@ Expected<ExecutionAnnotations> ExegesisAnnotator::findAccessedAddrs(
   }
 
   MemAnnotations.mutable_initial_registers()->Reserve(UsedRegisters.size());
-
-  std::optional<unsigned> LoopRegister = gematria::getUnusedGPRegister(
-      *DisInstructions, State.getRegInfo(), State.getInstrInfo());
-
-  if (LoopRegister.has_value()) {
-    MemAnnotations.set_loop_register(State.getRegInfo().getName(*LoopRegister));
-  }
 
   MemAnnotations.set_block_contents(kInitialMemVal);
 
