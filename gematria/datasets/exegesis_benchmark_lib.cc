@@ -393,13 +393,14 @@ Expected<double> ExegesisBenchmark::benchmarkBasicBlock(
                                ExegesisState, BenchCode.Key.LoopRegister);
   SmallVector<Benchmark, 2> AllResults;
 
+  const size_t NumInstructions = BenchCode.Key.Instructions.size();
   Expected<Benchmark> BenchmarkResultAOrErr = runBenchmarkForConfiguration(
-      BenchCode, *SnipRepetitor, 5000, BenchmarkProcessCPU);
+      BenchCode, *SnipRepetitor, 10000 * NumInstructions, BenchmarkProcessCPU);
   if (!BenchmarkResultAOrErr) return BenchmarkResultAOrErr.takeError();
   AllResults.push_back(std::move(*BenchmarkResultAOrErr));
 
   Expected<Benchmark> BenchmarkResultBOrErr = runBenchmarkForConfiguration(
-      BenchCode, *SnipRepetitor, 10000, BenchmarkProcessCPU);
+      BenchCode, *SnipRepetitor, 20000 * NumInstructions, BenchmarkProcessCPU);
   if (!BenchmarkResultBOrErr) return BenchmarkResultBOrErr.takeError();
   AllResults.push_back(std::move(*BenchmarkResultBOrErr));
 
