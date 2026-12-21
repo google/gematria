@@ -34,12 +34,25 @@ import gematria.llvm.python.runfiles
 
 _BEAM_METRIC_NAMESPACE_NAME = 'compile_modules'
 
+_AVX2_TARGET_FEATURES = '+avx2,+fma,+bmi,+bmi2,+f16c,+popcnt,+lzcnt,+movbe'
+_AVX512_TARGET_FEATURES = (
+    '+avx512f,+avx512dq,+avx512bw,+avx512vl,+avx512cd,+avx512vnni,'
+    '+avx512vbmi,+avx512vbmi2,+avx512bitalg,+avx512vpopcntdq,+avx512ifma,'
+    '+gfni,+vaes,+vpclmulqdq,+avx2,+fma,+bmi,+bmi2,+f16c,+popcnt,+lzcnt,'
+    '+movbe,-prefer-256-bit'
+)
+
 
 class OptimizeModules(beam.DoFn):
   """A Beam function that uses LLVM opt to optimize bitcode modules."""
 
-  def __init__(self, optimization_pipelines: Sequence[str]):
-    self._optimization_pipelines = optimization_pipelines
+  def __init__(
+      self, optimization_pipelines: Sequence[str | tuple[str, str | None]]
+  ):
+    self._optimization_pipelines = [
+        (pipeline, None) if isinstance(pipeline, str) else pipeline
+        for pipeline in optimization_pipelines
+    ]
     self._modules_succeeded = metrics.Metrics.counter(
         _BEAM_METRIC_NAMESPACE_NAME, 'optimize_modules_success'
     )
@@ -51,18 +64,25 @@ class OptimizeModules(beam.DoFn):
     self._opt_path = gematria.llvm.python.runfiles.get_llvm_binary_path('opt')
 
   def optimize_module(
-      self, input_module: bytes, optimization_pipeline: str
+      self,
+      input_module: bytes,
+      optimization_pipeline: str,
+      target_features: str | None = None,
   ) -> bytes:
     command_vector = [self._opt_path, f'-passes={optimization_pipeline}']
+    if target_features is not None:
+      command_vector.append(f'-mattr={target_features}')
     result = subprocess.run(
         command_vector, input=input_module, capture_output=True, check=True
     )
     return result.stdout
 
   def process(self, input_module: bytes) -> Iterable[bytes]:
-    for optimization_pipeline in self._optimization_pipelines:
+    for optimization_pipeline, target_features in self._optimization_pipelines:
       try:
-        yield self.optimize_module(input_module, optimization_pipeline)
+        yield self.optimize_module(
+            input_module, optimization_pipeline, target_features
+        )
         self._modules_succeeded.inc()
       except subprocess.CalledProcessError as process_error:
         logging.error(process_error)
@@ -73,8 +93,13 @@ class OptimizeModules(beam.DoFn):
 class LowerModulesAsm(beam.DoFn):
   """A Beam function that lowers bitcode files to object files."""
 
-  def __init__(self, optimization_levels: Sequence[str]):
-    self._optimization_levels = optimization_levels
+  def __init__(
+      self, optimization_levels: Sequence[str | tuple[str, str | None]]
+  ):
+    self._optimization_levels = [
+        (level, None) if isinstance(level, str) else level
+        for level in optimization_levels
+    ]
     self._modules_succeded = metrics.Metrics.counter(
         _BEAM_METRIC_NAMESPACE_NAME, 'lower_modules_success'
     )
@@ -85,22 +110,31 @@ class LowerModulesAsm(beam.DoFn):
   def setup(self):
     self._llc_path = gematria.llvm.python.runfiles.get_llvm_binary_path('llc')
 
-  def lower_module(self, optimization_level: str, input_module: bytes) -> bytes:
+  def lower_module(
+      self,
+      optimization_level: str,
+      input_module: bytes,
+      target_features: str | None = None,
+  ) -> bytes:
     command_vector = [
         self._llc_path,
         optimization_level,
         '-filetype=obj',
         '-basic-block-address-map',
     ]
+    if target_features is not None:
+      command_vector.append(f'-mattr={target_features}')
     result = subprocess.run(
         command_vector, input=input_module, capture_output=True, check=True
     )
     return result.stdout
 
   def process(self, input_module: bytes) -> Iterable[bytes]:
-    for optimization_level in self._optimization_levels:
+    for optimization_level, target_features in self._optimization_levels:
       try:
-        yield self.lower_module(optimization_level, input_module)
+        yield self.lower_module(
+            optimization_level, input_module, target_features
+        )
         self._modules_succeded.inc()
       except subprocess.CalledProcessError as process_error:
         logging.error(process_error)
@@ -296,9 +330,32 @@ def get_bbs(
               ['default<O0>', 'default<O1>', 'default<O2>', 'default<O3>']
           )
       )
-      lowered_modules = optimized_modules | 'Lower' >> beam.ParDo(
+      lowered_default_modules = optimized_modules | 'Lower' >> beam.ParDo(
           LowerModulesAsm(['-O0', '-O1', '-O2', '-O3'])
       )
+      lowered_avx2_modules = (
+          module_data_shuffled
+          | 'Optimize AVX2'
+          >> beam.ParDo(
+              OptimizeModules([('default<O3>', _AVX2_TARGET_FEATURES)])
+          )
+          | 'Lower AVX2'
+          >> beam.ParDo(LowerModulesAsm([('-O3', _AVX2_TARGET_FEATURES)]))
+      )
+      lowered_avx512_modules = (
+          module_data_shuffled
+          | 'Optimize AVX512'
+          >> beam.ParDo(
+              OptimizeModules([('default<O3>', _AVX512_TARGET_FEATURES)])
+          )
+          | 'Lower AVX512'
+          >> beam.ParDo(LowerModulesAsm([('-O3', _AVX512_TARGET_FEATURES)]))
+      )
+      lowered_modules = (
+          lowered_default_modules,
+          lowered_avx2_modules,
+          lowered_avx512_modules,
+      ) | 'Flatten Lowered Modules' >> beam.Flatten()
       bb_hex_values = lowered_modules | 'Get BBs' >> beam.ParDo(
           GetBBsFromModule()
       )
