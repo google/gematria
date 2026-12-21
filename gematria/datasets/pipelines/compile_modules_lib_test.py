@@ -39,15 +39,17 @@ class CompileModulesTests(parameterized.TestCase):
       }
     """)
 
-    module_optimizer = compile_modules_lib.OptimizeModules(
-        ['default<O0>', 'instcombine']
-    )
+    module_optimizer = compile_modules_lib.OptimizeModules([
+        'default<O0>',
+        'instcombine',
+        ('default<O3>', compile_modules_lib._AVX2_TARGET_FEATURES),
+    ])
     module_optimizer.setup()
     optimized_modules = list(
         module_optimizer.process(ir_utils.get_bc_from_ir(ir_string))
     )
 
-    self.assertLen(optimized_modules, 2)
+    self.assertLen(optimized_modules, 3)
 
     optimized_ir_string = textwrap.dedent("""\
       define i32 @a() {
@@ -61,6 +63,7 @@ class CompileModulesTests(parameterized.TestCase):
 
     self.assertIn(ir_string, optimized_modules_text[0])
     self.assertIn(optimized_ir_string, optimized_modules_text[1])
+    self.assertIn('ret i32 8', optimized_modules_text[2])
 
   def test_lowering_get_bbs(self):
     ir_string = textwrap.dedent("""\
@@ -71,16 +74,24 @@ class CompileModulesTests(parameterized.TestCase):
 
     ir_string_bc = ir_utils.get_bc_from_ir(ir_string)
 
-    module_lower_transform = compile_modules_lib.LowerModulesAsm(['-O0', '-O1'])
+    module_lower_transform = compile_modules_lib.LowerModulesAsm([
+        '-O0',
+        '-O1',
+        ('-O3', compile_modules_lib._AVX2_TARGET_FEATURES),
+    ])
     module_lower_transform.setup()
     lowered_modules = list(module_lower_transform.process(ir_string_bc))
 
-    self.assertLen(lowered_modules, 2)
+    self.assertLen(lowered_modules, 3)
 
     get_bbs_transform = compile_modules_lib.GetBBsFromModule()
     bb_hex_values = list(get_bbs_transform.process(lowered_modules[0]))
     self.assertLen(bb_hex_values, 1)
     self.assertEqual(bb_hex_values[0], '31C0C3')
+
+    avx2_bb_hex_values = list(get_bbs_transform.process(lowered_modules[2]))
+    self.assertLen(avx2_bb_hex_values, 1)
+    self.assertEqual(avx2_bb_hex_values[0], '31C0C3')
 
   def test_deduplicate_values(self):
     test_bbs = ['aa', 'aa', 'ab', 'ab', 'bc']
