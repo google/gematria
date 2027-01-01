@@ -254,6 +254,7 @@ cc_library(
         "//gematria/llvm:llvm_architecture_support",
         "//gematria/llvm:llvm_to_absl",
         "//gematria/proto:execution_annotation_cc_proto",
+        "@com_google_absl//absl/base:core_headers",
         "@com_google_absl//absl/random",
         "@com_google_absl//absl/random:distributions",
         "@com_google_absl//absl/status",

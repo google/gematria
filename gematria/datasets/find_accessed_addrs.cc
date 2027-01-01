@@ -38,6 +38,7 @@
 #include <utility>
 #include <vector>
 
+#include "absl/base/attributes.h"
 #include "absl/random/random.h"
 #include "absl/random/uniform_int_distribution.h"
 #include "absl/status/status.h"
@@ -408,6 +409,12 @@ void repmovsb(void* dst, const void* src, size_t count) {
 // the code below.
 constexpr uint64_t kBlockContents = 0x800000008;
 
+// Calls into runtime-generated code, which CFI cannot verify.
+ABSL_ATTRIBUTE_NO_SANITIZE_CFI void CallMappedBlock(
+    WrappedFunc mapped_func, const RawX64Regs* raw_regs) {
+  mapped_func(raw_regs);
+}
+
 [[noreturn]] void ChildProcess(absl::Span<const uint8_t> basic_block,
                                int pipe_write_fd,
                                const ExecutionAnnotations& accessed_addrs) {
@@ -499,7 +506,7 @@ constexpr uint64_t kBlockContents = 0x800000008;
 
   auto mapped_func = reinterpret_cast<WrappedFunc>(mapped_address);
   auto raw_regs = ToRawRegs(accessed_addrs.initial_registers());
-  mapped_func(&raw_regs);
+  CallMappedBlock(mapped_func, &raw_regs);
 
   // mapped_func should never return, but we can't put [[noreturn]] on a
   // function pointer. So stick this here to satisfy the compiler.
